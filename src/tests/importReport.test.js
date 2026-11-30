@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db, exportAll, getKV, setKV, wipeAll } from '../db.js';
-import { applyImport, parseBackup, previewImport } from '../importLogic.js';
+import { applyImport, ImportConflict, parseBackup, previewImport } from '../importLogic.js';
 import { buildReport, dailyCSV, jDate } from '../reportLogic.js';
 import { addDays, dateKey } from '../util.js';
 
@@ -29,11 +29,38 @@ describe('parseBackup', () => {
     expect(parseBackup('{"app":"other","tables":{}}').ok).toBe(false);
     expect(parseBackup('{"app":"evolve","version":99,"tables":{}}').ok).toBe(false);
     expect(parseBackup('{"app":"evolve","tables":{"goals":5}}').ok).toBe(false);
+    expect(parseBackup('{"app":"evolve","tables":null}').ok).toBe(false);
+    expect(parseBackup('{"app":"evolve","tables":{"goals":[null]}}').ok).toBe(false);
+    expect(parseBackup('{"app":"evolve","tables":{"goals":[{"id":1},{"id":1}]}}').ok).toBe(false);
     expect(parseBackup('{"app":"evolve","version":1,"tables":{}}').ok).toBe(true);
   });
 });
 
 describe('import', () => {
+  it('ادغام سابقه را به هدف هم‌شناسهٔ دیگری وصل نمی‌کند', async () => {
+    const id = await db.goals.add({ title: 'هدف فعلی' });
+    const backup = { tables: {
+      goals: [{ id, title: 'هدف پشتیبان' }],
+      goalLogs: [{ id: 900, goalId: id, date: TODAY }],
+    } };
+    await expect(previewImport(backup, { mode: 'merge' })).rejects.toBeInstanceOf(ImportConflict);
+    await expect(applyImport(backup, { mode: 'merge' })).rejects.toBeInstanceOf(ImportConflict);
+    expect(await db.goalLogs.count()).toBe(0);
+    expect((await db.goals.get(id)).title).toBe('هدف فعلی');
+  });
+
+  it('کلید ماه و وضعیت محلی راهنما را هنگام ادغام حفظ می‌کند', async () => {
+    await db.monthSummaries.add({ month: '1405-01', days: 12 });
+    const backup = { tables: {
+      monthSummaries: [{ month: '1405-01', days: 5 }, { month: '1405-02', days: 8 }],
+      kv: [{ key: 'welcomeHintSeen', value: true }],
+    } };
+    await applyImport(backup, { mode: 'merge' });
+    expect((await db.monthSummaries.get('1405-01')).days).toBe(12);
+    expect(await db.monthSummaries.count()).toBe(2);
+    expect(await getKV('welcomeHintSeen')).toBeUndefined();
+  });
+
   it('پس از پاک شدن اپ، پشتیبان بازیابی می‌شود (جایگزینی)', async () => {
     await seed();
     const text = JSON.stringify(await exportAll());
@@ -46,15 +73,14 @@ describe('import', () => {
     expect(await getKV('profile')).toEqual({ name: 'نمونه' });
   });
 
-  it('رکوردهای قدیمی‌تر از مدت نگه‌داری وارد نمی‌شوند (ایمن در برابر prune)', async () => {
+  it('رکوردهای قدیمی هم وارد می‌شوند (پاک‌سازی خودکاری وجود ندارد)', async () => {
     await seed();
     const { backup } = parseBackup(JSON.stringify(await exportAll()));
     await db.habitLogs.clear();
-    const prev = await previewImport(backup, { mode: 'merge', skipOld: true }, NOW);
-    expect(prev.find((p) => p.name === 'habitLogs')).toMatchObject({ willAdd: 2, old: 1 });
-    await applyImport(backup, { mode: 'merge', skipOld: true }, NOW);
-    expect(await db.habitLogs.count()).toBe(2);
-    expect(await getKV('lastPrune')).toBe(TODAY);
+    const prev = await previewImport(backup, { mode: 'merge' }, NOW);
+    expect(prev.find((p) => p.name === 'habitLogs').willAdd).toBe(3);
+    await applyImport(backup, { mode: 'merge' }, NOW);
+    expect(await db.habitLogs.count()).toBe(3);
   });
 
   it('ادغام رکورد موجود را دست نمی‌زند و کلیدهای موقت را وارد نمی‌کند', async () => {

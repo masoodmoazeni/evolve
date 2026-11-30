@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { db, prune, setKV } from '../db.js';
+import { db, setKV } from '../db.js';
 import { addDays, dateKey, jalali, weekStart } from '../util.js';
 import { occursOn, generateRecurring, skipInstance, applyTemplate, saveDayAsTemplate } from '../recurLogic.js';
 import { capacityMin, loadState, plannedMin } from '../capacityLogic.js';
@@ -141,14 +141,6 @@ describe('week plan', () => {
     await undo();
     expect((await db.tasks.get(id)).date).toBe(TODAY);
   });
-  it('prune removes stale week plans only', async () => {
-    await setKV('weekPlan:2020-01-04', {});
-    await setKV('weekPlan:2026-10-24', {});
-    await setKV('pruneAck', true);
-    await prune(new Date(2026, 9, 27));
-    expect(await db.kv.get('weekPlan:2020-01-04')).toBeUndefined();
-    expect(await db.kv.get('weekPlan:2026-10-24')).toBeTruthy();
-  });
 });
 
 describe('estimates', () => {
@@ -218,15 +210,14 @@ describe('monthly summaries', () => {
     expect([29, 30]).toContain(jalaliMonthRange('1405-12').days);
     expect(ymOf('2026-10-27')).toBe('1405-08');
   });
-  it('rollup happens before prune and is idempotent; definitions survive', async () => {
+  it('rollup is idempotent and raw records are kept', async () => {
     const now = new Date(2026, 9, 27);
     const old = '2026-08-10'; // مرداد ۱۴۰۵، ۷۸ روز پیش
     await db.focus.add({ date: old, actual: 50, planned: 50, outcome: 'done' });
     await db.focus.add({ date: '2026-10-26', actual: 20 });
     await db.goals.add({ title: 'g', status: 'active' });
-    await setKV('pruneAck', true);
-    expect((await prune(now)).status).toBe('done');
-    expect(await db.focus.count()).toBe(1);
+    expect(await rollupMonths(dateKey(now))).toBeGreaterThan(0);
+    expect(await db.focus.count()).toBe(2);
     const s = await db.monthSummaries.get(ymOf(old));
     expect(s.focusMin).toBe(50);
     expect(s.title).toBeUndefined();
@@ -236,8 +227,7 @@ describe('monthly summaries', () => {
   it('keepMonthly=false skips the rollup', async () => {
     await db.focus.add({ date: '2026-08-10', actual: 50 });
     await setKV('keepMonthly', false);
-    await setKV('pruneAck', true);
-    await prune(new Date(2026, 9, 27));
+    await rollupMonths('2026-10-27');
     expect(await db.monthSummaries.count()).toBe(0);
   });
 });

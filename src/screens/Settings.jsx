@@ -118,10 +118,9 @@ export function ProfileEdit() {
 const TONE_LABEL = { gentle: 'ملایم', balanced: 'متعادل', direct: 'مستقیم' };
 export function Prefs() {
   const [prefs, setPrefs] = useKV('prefs', {});
-  const [ret, setRet] = useKV('retention', 60);
   const [todayMode, setTodayMode] = useKV('todayMode', 'full');
   const [dayPlan, setDayPlan] = useKV('dayPlan', null);
-  if (prefs === undefined || ret === undefined || todayMode === undefined || dayPlan === undefined) return <Page tabs={false}><Top title="ترجیحات" back="/profile" /><Skeleton /></Page>;
+  if (prefs === undefined || todayMode === undefined || dayPlan === undefined) return <Page tabs={false}><Top title="ترجیحات" back="/profile" /><Skeleton /></Page>;
   const p = { tone: 'balanced', big: false, reduce: false, ...prefs };
   const set = (patch) => setPrefs({ ...p, ...patch });
   return (
@@ -154,12 +153,7 @@ export function Prefs() {
         <div className="row"><span className="grow">متن بزرگ‌تر</span><Toggle on={p.big} label="متن بزرگ‌تر" onChange={(v) => set({ big: v })} /></div>
         <div className="row"><span className="grow">کاهش حرکت</span><Toggle on={p.reduce} label="کاهش حرکت" onChange={(v) => set({ reduce: v })} /></div>
       </Card>
-      <Card>
-        <span className="lbl">مدت نگه‌داری ثبت‌های روزانه</span>
-        <div className="chips">{[30, 60, 90].map((n) => <Chip key={n} on={ret === n} onClick={() => setRet(n)}>{faNum(n)} روز</Chip>)}</div>
-        <p className="xs">هدف‌ها و عادت‌ها پاک نمی‌شوند؛ فقط ثبت‌های قدیمی‌تر از این مدت در پاک‌سازی بعدی حذف می‌شوند.</p>
-      </Card>
-      <RetentionPolicy days={ret} />
+      <RetentionPolicy />
     </Page>
   );
 }

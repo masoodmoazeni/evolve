@@ -18,7 +18,7 @@
 | مربی | قانون‌های عادت (`coachRules.js`) + اعمال با قبل/بعد (`coachApply.js` با `kind: reduce\|habit\|جابه‌جایی کار`). نوع‌های پیشنهاد فعلی فقط عادت و جابه‌جایی کار به `someday` | `coachLogic.js`، `coachRules.js`، `coachApply.js`، `screens/Coach.jsx` |
 | بینش | نقشهٔ روزها، روز بهتر هفته، تمرکز×انرژی، دلیل ردکردن | `insightLogic.js`، `screens/Insights.jsx`، `InsightSections.jsx` |
 | بازی | XP، ضریب زنجیره، `LEVEL_NAMES`، «بانک» روزهای قدیمی | `gameLogic.js`، `game.js`، `screens/Game.jsx` |
-| داده | Dexie نسخهٔ ۲ (`habitRevisions`, `goalMetrics` اضافه شده)، `prune()`، `exportAll()`، `importLogic.js` | `db.js`، `importLogic.js`، `exportLogic.js` |
+| داده | Dexie نسخهٔ ۲ (`habitRevisions`, `goalMetrics` اضافه شده)، `exportAll()`، `importLogic.js` | `db.js`، `importLogic.js`، `exportLogic.js` |
 
 > **اصلاح نسبت به سند پیشنهادها:** فیلد `cue` از قبل وجود دارد. پیشنهاد «اگر… آنگاه…» پس از این **ارتقا** است، نه ساخت از صفر (R1).
 
@@ -48,7 +48,7 @@
 ## ۲. قواعد مشترک برای همهٔ نقطه‌عطف‌ها
 
 1. **مهاجرت داده:** هر تغییر شِما = `db.version(n+1)` جدید. نسخه‌های ۱ و ۲ را ویرایش نکن. فیلد غیرایندکس‌شدهٔ جدید روی رکورد موجود نیاز به نسخهٔ جدید ندارد؛ جدول یا ایندکس جدید دارد. برنامه: **v3** در R6 (جدول‌های `recurring`, `dayTemplates` و ایندکس `tasks.recurId`)، **v4** در R19 (`monthSummaries`).
-2. **همهٔ مسیرهای داده را به‌روز کن** هر وقت جدول یا کلید `kv` تازه‌ای اضافه می‌شود: `exportAll` (خودکار برای جدول‌ها)، `importLogic.js` (`TABLE_LABELS` و اعتبارسنجی)، `LOCAL_KV` (کلیدهای محلی که وارد نمی‌شوند)، `wipeAll`، `prune()` (فقط برای رکوردهای روزانه)، `exportLogic.js` (CSV)، `reportLogic.js` و `coachExport.js` اگر مرتبط.
+2. **همهٔ مسیرهای داده را به‌روز کن** هر وقت جدول یا کلید `kv` تازه‌ای اضافه می‌شود: `exportAll` (خودکار برای جدول‌ها)، `importLogic.js` (`TABLE_LABELS` و اعتبارسنجی)، `LOCAL_KV` (کلیدهای محلی که وارد نمی‌شوند)، `wipeAll`، `exportLogic.js` (CSV)، `reportLogic.js` و `coachExport.js` اگر مرتبط.
 3. **منطق جدا از UI:** هر تابع محاسباتی در فایل `*Logic.js` خالص و قابل‌آزمون؛ UI فقط می‌خواند. هر فایل < ۴۰۰ خط (فایل‌های نزدیک به سقف مثل `Reflect.jsx` را تکه کن).
 4. **UI:** فقط توکن‌ها و کلاس‌های `styles.css`. بدون ایموجی، بدون رنگ بیرون از پالت. لاوندر فقط برای پیشنهاد مربی. وضعیت‌های پنج‌گانه با شکل. نمایش برای هر ویژگی: خالی، پر، بارگذاری (`Skeleton`)، خطا (متن ملایم)، موفقیت. هر اقدام برگشت‌پذیر `toast` با «بازگردانی» دارد.
 5. **زبان:** متن رابط فارسی، دعوت‌کننده؛ هرگز «از دست دادی/عقب افتادی/ناکام». ارقام فارسی با `faNum`.
@@ -135,7 +135,7 @@ afterHabitId: number | null                           // لنگر: بعد از �
 
 ## R2 — صندوق ورودی (ثبت سریع) و مرور آن
 **روش:** ثبت سریع GTD.
-**داده:** بدون جدول جدید. صندوق = `tasks` با `date: 'someday'` و `inbox: true` (غیرایندکس). پاک‌سازی ۶۰ روزه این‌ها را حذف نمی‌کند (someday).
+**داده:** بدون جدول جدید. صندوق = `tasks` با `date: 'someday'` و `inbox: true` (غیرایندکس).
 **منطق** (`planLogic.js` تازه): `addInbox(text)`، `inboxItems(tasks)`، `triage(task, action)` با `action ∈ today|tomorrow|date|someday|delete` (هر کدام تابع بازگردانی برمی‌گرداند).
 **UI**
 - `AddSheet.jsx`: گزینهٔ اول «فقط بنویس» (یک ورودی، بدون تاریخ) → `addInbox`.
@@ -222,7 +222,7 @@ dayTemplate: { title, items:[{ title,time,minutes,priority,effort,goalId }] }
 - `occursOn(rule, dateKey)`: `daily` همیشه؛ `weekdays/weekly` با `weekdayIdx` و `days`؛ `monthly` با روز **شمسی** از `jalali()` و کلمپ برای ماه‌های کوتاه (۳۱ → آخرین روز ماه).
 - `generateRecurring(today, horizon=1)` (idempotent): برای هر قاعدهٔ فعال و هر روز `[today … today+horizon]` اگر `occursOn` و `skip` شامل آن نیست و کاری با `{recurId, date}` وجود ندارد، بساز. `priority` ماندن را به `MAX_PRIORITIES` محدود کن.
 - هنگام حذف کاری با `recurId` در `TaskSheet.remove`، تاریخ در `skip` قاعده ثبت شود (تا دوباره ساخته نشود). بازگردانی `skip` را برمی‌گرداند.
-- اجرا: شروع اپ، بازگشت از پس‌زمینه (همان هوک `prune`)، و باز شدن `/today` و `/plan`.
+- اجرا: شروع اپ، بازگشت از پس‌زمینه، و باز شدن `/today` و `/plan`.
 - `applyTemplate(template, date)` → تابع بازگردانی که تسک‌های ساخته‌شده را حذف می‌کند. `saveDayAsTemplate(date, title)`.
 **UI**
 - `TaskSheet`: بخش «تکرار» (چیپ: بدون / هر روز / روزهای هفته / هفتگی / ماهانه) و انتخاب روزها. ویرایش یک کار تکراری: پرسش «فقط این بار / همهٔ دفعات».
@@ -236,7 +236,7 @@ dayTemplate: { title, items:[{ title,time,minutes,priority,effort,goalId }] }
 │ پیش‌نمایش: «سه‌شنبه و پنجشنبه»  │
 └────────────────────────────────┘
 ```
-**آزمون:** `occursOn` برای هر نوع و ماه ۳۱/۳۰/۲۹ روزه، idempotent بودن تولید، `skip` پس از حذف، سقف اولویت، قالب (اعمال + بازگردانی)، `prune` رکورد تعریف را حذف نکند اما تسک‌های ۶۱ روزه را حذف کند، `importLogic` جدول‌های تازه را بپذیرد.
+**آزمون:** `occursOn` برای هر نوع و ماه ۳۱/۳۰/۲۹ روزه، idempotent بودن تولید، `skip` پس از حذف، سقف اولویت، قالب (اعمال + بازگردانی)، `importLogic` جدول‌های تازه را بپذیرد.
 **پذیرش:** کار تکراری هفتگی برای دو هفتهٔ پیاپی درست ساخته شود؛ حذف یک نمونه دوباره ساخته نشود.
 **اندازه:** متوسط (۳–۴ روز).
 
@@ -283,7 +283,7 @@ dayTemplate: { title, items:[{ title,time,minutes,priority,effort,goalId }] }
 ```js
 { outcomes:[{ id, title, goalId|null, done:false }], note:'', createdAt }
 ```
-`task.outcomeId` (غیرایندکس) کار را به نتیجه وصل می‌کند. در `prune()` کلیدهای `weekPlan:*` قدیمی‌تر از آستانه پاک شوند.
+`task.outcomeId` (غیرایندکس) کار را به نتیجه وصل می‌کند. کلیدهای `weekPlan:*` در تاریخچه می‌مانند.
 **منطق** (`weekPlanLogic.js`):
 - `suggestOutcomes(goals, weekProgress)`: حداکثر ۳ هدف فعال پیشنهاد (آن‌هایی که این هفته کم‌ثبت‌اند و هدف هفتگی/نقطه‌عطف دارند). فقط چیپ پیشنهاد، نه اعمال.
 - `weekLoad(weekStartKey, tasks, dayPlan)` → آرایهٔ ۷ روزه `{date, planned, capacity, state}` (از R7).
@@ -442,7 +442,7 @@ goal.keyResults = [{ id, title, unit, start:0, target, current, source:'manual'|
 ---
 
 ## R19 — مرور ماهانه و خلاصهٔ بلندمدت  (Dexie v4)
-**شِما:** `db.version(4).stores({ monthSummaries: 'month' })` — کلید `month` = `'yyyy-mm'` **شمسی** مثل `'1405-07'`. در `DATED_TABLES` **نیست**؛ `prune` آن را لمس نمی‌کند.
+**شِما:** `db.version(4).stores({ monthSummaries: 'month' })` — کلید `month` = `'yyyy-mm'` **شمسی** مثل `'1405-07'`.
 **مدل:**
 ```js
 { month:'1405-07', from:'2026-09-23', to:'2026-10-22', days:30, coverageDays:30,
@@ -452,11 +452,11 @@ goal.keyResults = [{ id, title, unit, start:0, target, current, source:'manual'|
 فقط عدد. بدون عنوان، یادداشت یا متن.
 **منطق** (`monthLogic.js`):
 - `jalaliMonthRange(ym)` با `jalali()`؛ `buildSummary(rows, range)`؛ `coverageDays` اگر بخشی از ماه پیش‌تر پاک شده باشد (داده ناقص ⇒ `partial:true` و در UI برچسب «بخشی از داده»).
-- `rollupMonths(today)` اجرا **پیش از `prune()`** (در همان نقطهٔ شروع/بازگشت): برای هر ماه شمسیِ **تمام‌شده** که خلاصه ندارد و داده‌اش هنوز هست خلاصه می‌سازد. اگر `kv.keepMonthly === false` کاری نمی‌کند. ترتیب در `prune` تضمین شود (رول‌آپ سپس حذف).
+- `rollupMonths(today)` اجرا در شروع و بازگشت به برنامه: برای هر ماه شمسیِ **تمام‌شده** که خلاصه ندارد و داده‌اش هنوز هست خلاصه می‌سازد. اگر `kv.keepMonthly === false` کاری نمی‌کند.
 **مرور ماهانه** `/review/month` (سه مرحله، قابل‌رد): ۱) چه چیزی کار کرد؟ ۲) چه چیزی سبک‌تر شود؟ ۳) یک تغییر برای ماه بعد. ذخیره به‌صورت `reviews` با `kind:'month'` (متن مثل بقیهٔ مرورها بعد از ۶۰ روز پاک می‌شود؛ فقط خلاصهٔ عددی می‌ماند). بالای صفحه کارت teal «از داده‌های تو» با خلاصه و مقایسه با ماه قبل **به‌صورت توصیف**، نه رتبه.
 **بینش:** `InsightSections`: نمودار `Bars` ماهانه (دقیقهٔ تمرکز)؛ ماه بدون خلاصه = ستون نقطه‌چین (ثبت‌نشده).
 **تنظیمات/حریم:** سوئیچ «نگه‌داشتن خلاصهٔ ماهانهٔ عددی» در `/privacy` با توضیح ساده. `importLogic`: جدول جدید با اعتبارسنجی کلید؛ `TABLE_LABELS` به‌روز. `wipeAll` همه را می‌برد. `CoachExport` خلاصه را فقط اگر «دسترسی داده‌ها»ی مربوط روشن است بدهد.
-**آزمون:** مرز ماه شمسی (۳۱ و ۲۹/۳۰ روزه)، رول‌آپ پیش از prune (رکورد ۶۱ روزه پاک می‌شود ولی خلاصه می‌ماند)، `partial`، `keepMonthly=false`، import/export، idempotent بودن.
+**آزمون:** مرز ماه شمسی (۳۱ و ۲۹/۳۰ روزه)، ساخت خلاصه با حفظ ثبت‌های قدیمی، `partial`، `keepMonthly=false`، import/export، idempotent بودن.
 **اندازه:** متوسط تا زیاد (۴–۶ روز).
 
 ---
@@ -464,7 +464,7 @@ goal.keyResults = [{ id, title, unit, start:0, target, current, source:'manual'|
 ## ۳. چک‌لیست نهایی هر PR
 - [ ] `npm run build` و `npm test` سبز؛ بدون `console.log` و بدون هشدار جدید.
 - [ ] مهاجرت: نسخهٔ جدید Dexie فقط در R6 و R19؛ بررسی باز شدن دیتابیس قدیمی (آزمون با نسخهٔ ۲).
-- [ ] `exportAll` / `importLogic` / `wipeAll` / `prune` با جدول یا کلید تازه هماهنگ‌اند.
+- [ ] `exportAll` / `importLogic` / `wipeAll` با جدول یا کلید تازه هماهنگ‌اند.
 - [ ] هیچ رنگ بیرون از پالت، هیچ ایموجی، هیچ متن سرزنش‌آمیز.
 - [ ] حالت‌های خالی، بارگذاری، خطا، موفقیت و بازگردانی.
 - [ ] عرض ۳۶۰/۳۹۰/۴۳۰، فونت بزرگ، کاهش حرکت.

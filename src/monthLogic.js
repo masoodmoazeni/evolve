@@ -63,7 +63,6 @@ export async function rollupMonths(today = dateKey()) {
   if (!all.length) return 0;
   const thisYm = ymOf(today);
   const have = new Set((await db.monthSummaries.toArray()).map((s) => s.month));
-  const cutoff = addDays(today, -(await getKV('retention', 60)));
   const rest = (await getKV('rest', [])) ?? [];
   const goals = await db.goals.toArray();
   let made = 0;
@@ -71,7 +70,7 @@ export async function rollupMonths(today = dateKey()) {
     const range = jalaliMonthRange(ym);
     if (!range) break;
     if (!have.has(ym) && all.some((d) => d >= range.from && d <= range.to)) {
-      await db.monthSummaries.put(buildSummary(ym, range, rows, { cutoff, rest, goals }));
+      await db.monthSummaries.put(buildSummary(ym, range, rows, { cutoff: '', rest, goals }));
       made += 1;
     }
     ym = ymOf(addDays(range.to, 1));

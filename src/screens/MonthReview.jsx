@@ -13,7 +13,7 @@ const STEPS = [
   { key: 'change', q: 'یک تغییر برای ماه بعد؟' },
 ];
 
-// مرور ماهانه: ۳ مرحلهٔ قابل‌رد؛ فقط اعداد ماه می‌مانند و متن‌ها بعد از ۶۰ روز پاک می‌شوند
+// مرور ماهانه: سه مرحلهٔ قابل‌رد با خلاصهٔ عددی ماه
 export default function MonthReview() {
   const today = dateKey();
   const ym = ymOf(today);
@@ -48,7 +48,7 @@ export default function MonthReview() {
       )}
       <h3>{cur.q}</h3>
       <Field label="یادداشت (اختیاری)"><textarea className="in" rows={4} value={v[cur.key]} onChange={(e) => setV({ ...v, [cur.key]: e.target.value })} /></Field>
-      <Card kind="sand"><p className="xs" style={{ color: '#4A4030' }}>فقط اعداد ماه نگه داشته می‌شود؛ متن‌هایت بعد از ۶۰ روز پاک می‌شود.</p></Card>
+      <Card kind="sand"><p className="xs" style={{ color: '#4A4030' }}>خلاصهٔ عددی هر ماه جدا هم نگه داشته می‌شود؛ متن‌ها و ثبت‌هایت هم روی گوشی می‌مانند.</p></Card>
       <button className="btn" onClick={() => (step === 3 ? save() : setStep(step + 1))}>{step === 3 ? 'ثبت مرور' : 'ادامه'}</button>
       <button className="btn t" onClick={() => (step === 3 ? setDone(true) : setStep(step + 1))}>رد کردن این مرحله</button>
     </Page>

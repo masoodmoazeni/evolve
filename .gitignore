@@ -5,3 +5,7 @@ android/build
 android/app/build
 android/.gradle
 android/local.properties
+/android/app/release/
+/zsecret/
+*.jks
+*.keystore

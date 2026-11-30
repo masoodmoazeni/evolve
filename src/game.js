@@ -12,7 +12,7 @@ export async function loadRows() {
   return out;
 }
 
-// روزهای قدیمی‌تر از ۱۴ روز در «بانک» جمع می‌شوند تا پاک‌سازی ثبت‌ها امتیاز را کم نکند؛ باید پیش از prune اجرا شود
+// روزهای قدیمی‌تر از ۱۴ روز در بانک امتیاز جمع می‌شوند.
 export async function foldBank(today = dateKey()) {
   const bank = (await getKV('gameBank')) || { upTo: '0000-00-00', totals: EMPTY_TOTALS };
   const limit = addDays(today, -FOLD_AFTER_DAYS);

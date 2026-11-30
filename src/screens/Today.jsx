@@ -23,6 +23,23 @@ import { generateRecurring } from '../recurLogic.js';
 import { weekCount } from '../logic.js';
 import './Today.css';
 
+function WelcomeHint() {
+  const [seen, setSeen] = useKV('welcomeHintSeen', false);
+  const [error, setError] = useState(false);
+  if (seen !== false) return null;
+  return (
+    <Card kind="mint" aria-labelledby="today-welcome">
+      <h2 id="today-welcome">به اِوالو خوش آمدی!</h2>
+      <p className="s">اینجا می‌توانی عادت‌ها و برنامهٔ امروزت را ثبت کنی. برای آشنایی با امکانات، از «پروفایل» وارد «نحوهٔ کار با اِوالو» شو.</p>
+      <div className="row">
+        <Link className="btn s2 sm" to="/profile">رفتن به پروفایل</Link>
+        <button className="btn t sm" onClick={() => setSeen(true).catch(() => setError(true))}>متوجه شدم</button>
+      </div>
+      {error && <p className="err" role="alert">نتوانستیم وضعیت راهنما را ذخیره کنیم. دوباره امتحان کن.</p>}
+    </Card>
+  );
+}
+
 function Intent({ today }) {
   const [saved, setSaved] = useKV(`intent:${today}`, '');
   const [draft, setDraft] = useState('');
@@ -108,6 +125,7 @@ export function Today() {
   return (
     <Page>
       {head}
+      <WelcomeHint />
       <p className="td-date">{fmtDate(today, true)}</p>
       {firstDay && (
         <Empty

@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { ToastProvider, TabBar, Skeleton } from './ui.jsx';
-import { getKV, prune, useKV } from './db.js';
+import { getKV, useKV } from './db.js';
+import { rollupMonths } from './monthLogic.js';
 import { dateKey } from './util.js';
 import { Welcome, Intro, Personalize, Setup } from './screens/Onboarding.jsx';
 import { GoalsList, GoalForm, GoalDetail } from './screens/Goals.jsx';
@@ -10,7 +11,6 @@ import Inbox from './screens/Inbox.jsx';
 import Recurring from './screens/Recurring.jsx';
 import WeekPlan from './screens/WeekPlan.jsx';
 import ThreeTomorrow from './screens/ThreeTomorrow.jsx';
-import MonthReview from './screens/MonthReview.jsx';
 import Rest from './screens/Rest.jsx';
 import FocusBreak from './screens/FocusBreak.jsx';
 import { RitualEvening, RitualMorning } from './screens/Ritual.jsx';
@@ -20,8 +20,6 @@ import { FocusHome, FocusRun, FocusEnd, FocusHistory, FocusStats } from './scree
 import { Plan, PlanReview, Calendar, CalendarDay, CalendarWeek } from './screens/Plan.jsx';
 import { ReflectHome, Notes, NoteEdit, Mood, MoodTrend } from './screens/Reflect.jsx';
 import { ReviewDay, ReviewWeek } from './screens/Reviews.jsx';
-import { Insights } from './screens/Insights.jsx';
-import { Coach } from './screens/Coach.jsx';
 import { AlertSettings, Profile, ProfileEdit, Prefs, Privacy, PrivacyExport, PrivacyDelete } from './screens/Settings.jsx';
 
 import AlertBanner from './AlertBanner.jsx';
@@ -29,9 +27,13 @@ import { useFocusWatcher, useNotifSync } from './alerts.js';
 import { foldBank } from './game.js';
 import { GamePage, Howto } from './screens/Game.jsx';
 import { About } from './screens/About.jsx';
-import { PrivacyImport, PrivacyReport } from './screens/DataScreens.jsx';
-import { GermanPlan } from './screens/GermanPlan.jsx';
-import { CoachExport } from './screens/CoachExport.jsx';
+const MonthReview = lazy(() => import('./screens/MonthReview.jsx'));
+const Insights = lazy(() => import('./screens/Insights.jsx').then((module) => ({ default: module.Insights })));
+const Coach = lazy(() => import('./screens/Coach.jsx').then((module) => ({ default: module.Coach })));
+const PrivacyImport = lazy(() => import('./screens/DataScreens.jsx').then((module) => ({ default: module.PrivacyImport })));
+const PrivacyReport = lazy(() => import('./screens/DataScreens.jsx').then((module) => ({ default: module.PrivacyReport })));
+const GermanPlan = lazy(() => import('./screens/GermanPlan.jsx').then((module) => ({ default: module.GermanPlan })));
+const CoachExport = lazy(() => import('./screens/CoachExport.jsx').then((module) => ({ default: module.CoachExport })));
 
 const ONBOARDING = ['/welcome', '/intro', '/personalize', '/setup'];
 const TAB_ROOTS = ['/today', '/goals', '/habits', '/focus', '/reflect'];
@@ -45,7 +47,7 @@ export default function App() {
   const [prefs] = useKV('prefs', {});
 
   useEffect(() => {
-    const run = () => foldBank().catch(() => {}).then(() => getKV('rest', []).then((r) => generateRecurring(dateKey(), 1, r ?? []))).catch(() => {}).then(() => prune()).catch(() => {});
+    const run = () => foldBank().catch(() => {}).then(() => getKV('rest', []).then((r) => generateRecurring(dateKey(), 1, r ?? []))).catch(() => {}).then(() => rollupMonths(dateKey())).catch(() => {});
     run();
     document.addEventListener('visibilitychange', run);
     navigator.storage?.persist?.();
@@ -69,6 +71,7 @@ export default function App() {
     <ToastProvider>
       <main className="app">
         <AlertBanner />
+        <Suspense fallback={<div className="body"><Skeleton /></div>}>
         <Routes>
           <Route path="/" element={<Navigate to="/today" replace />} />
           <Route path="/welcome" element={<Welcome />} />
@@ -131,6 +134,7 @@ export default function App() {
           <Route path="/privacy/delete" element={<PrivacyDelete />} />
           <Route path="*" element={<Navigate to="/today" replace />} />
         </Routes>
+        </Suspense>
         {profile && TAB_ROOTS.some((r) => pathname === r) && <TabBar />}
       </main>
     </ToastProvider>

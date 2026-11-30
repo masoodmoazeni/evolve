@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { exportAll } from '../db.js';
-import { Page, Top, Card, Chip, Skeleton, Bars } from '../ui.jsx';
+import { Page, Top, Card, Chip, Skeleton, Bars, Dialog } from '../ui.jsx';
 import { MOODS } from '../logic.js';
 import { faNum, fmtDateFull } from '../util.js';
 import { saveFile, stamp } from '../exportLogic.js';
-import { TABLE_LABELS, applyImport, parseBackup, previewImport } from '../importLogic.js';
+import { TABLE_LABELS, ImportConflict, applyImport, parseBackup, previewImport } from '../importLogic.js';
 import { buildReport, dailyCSV, habitsCSV, obstaclesCSV, skillsCSV } from '../reportLogic.js';
 
 const label = (n) => TABLE_LABELS[n] ?? n;
@@ -15,55 +15,79 @@ export function PrivacyImport() {
   const input = useRef();
   const [backup, setBackup] = useState(null);
   const [mode, setMode] = useState('merge');
-  const [skipOld, setSkipOld] = useState(true);
   const [prev, setPrev] = useState(null);
   const [msg, setMsg] = useState('');
   const [done, setDone] = useState(null);
 
-  const refresh = async (b, m, s) => setPrev(await previewImport(b, { mode: m, skipOld: s }));
+  const [busy, setBusy] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+
+  const refresh = async (b, m) => {
+    setPrev(null);
+    setMsg('');
+    try {
+      setPrev(await previewImport(b, { mode: m }));
+    } catch (error) {
+      setMsg(error instanceof ImportConflict ? error.message : 'نتوانستیم پیش‌نمایش پشتیبان را بسازیم.');
+    }
+  };
 
   const pick = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
+    if (!file || busy) return;
+    setBusy(true);
     setMsg('');
     setDone(null);
-    const r = parseBackup(await file.text());
-    if (!r.ok) {
-      setBackup(null);
-      setPrev(null);
-      setMsg(r.error);
-      return;
+    setBackup(null);
+    setPrev(null);
+    try {
+      const r = parseBackup(await file.text());
+      if (!r.ok) {
+        setMsg(r.error);
+        return;
+      }
+      setBackup(r.backup);
+      await refresh(r.backup, mode);
+    } catch {
+      setMsg('نتوانستیم فایل پشتیبان را بخوانیم.');
+    } finally {
+      setBusy(false);
     }
-    setBackup(r.backup);
-    await refresh(r.backup, mode, skipOld);
   };
 
-  const change = (m, s) => {
+  const change = async (m) => {
+    if (busy || m === mode) return;
+    setBusy(true);
     setMode(m);
-    setSkipOld(s);
-    if (backup) refresh(backup, m, s);
+    await refresh(backup, m);
+    setBusy(false);
   };
 
   const apply = async () => {
+    if (busy) return;
+    setConfirmReplace(false);
+    setBusy(true);
+    setMsg('');
     try {
-      setDone(await applyImport(backup, { mode, skipOld }));
+      setDone(await applyImport(backup, { mode }));
       setBackup(null);
       setPrev(null);
-    } catch {
-      setMsg('نتوانستیم وارد کنیم؛ دوباره امتحان کن. داده‌های فعلی‌ات دست‌نخورده است.');
+    } catch (error) {
+      setMsg(error instanceof ImportConflict ? error.message : 'نتوانستیم وارد کنیم؛ دوباره امتحان کن. داده‌های فعلی‌ات دست‌نخورده است.');
+    } finally {
+      setBusy(false);
     }
   };
 
   const total = prev?.reduce((a, p) => a + p.willAdd, 0) ?? 0;
-  const old = prev?.reduce((a, p) => a + p.old, 0) ?? 0;
 
   return (
     <Page tabs={false}>
       <Top title="وارد کردن پشتیبان" back="/privacy" />
       <p className="s">فایل JSON که پیش‌تر از اِوالو خروجی گرفته‌ای را انتخاب کن تا داده‌هایت برگردد. پیش از اعمال، پیش‌نمایش می‌بینی.</p>
       <input ref={input} type="file" accept="application/json,.json" hidden onChange={pick} />
-      <button className="btn s2" onClick={() => input.current.click()}>انتخاب فایل پشتیبان</button>
+      <button className="btn s2" disabled={busy} onClick={() => input.current.click()}>انتخاب فایل پشتیبان</button>
       {msg && <p className="err" role="alert">{msg}</p>}
       {done && (
         <Card kind="mint" role="status">
@@ -72,38 +96,39 @@ export function PrivacyImport() {
           <Link className="btn sm" to="/today">برو به امروز</Link>
         </Card>
       )}
-      {prev && (
-        <>
+      {backup && (
           <Card>
             <span className="lbl">روش ورود</span>
             <div className="chips">
-              <Chip on={mode === 'merge'} onClick={() => change('merge', skipOld)}>ادغام</Chip>
-              <Chip on={mode === 'replace'} onClick={() => change('replace', skipOld)}>جایگزینی</Chip>
+              <Chip on={mode === 'merge'} onClick={() => change('merge')}>ادغام</Chip>
+              <Chip on={mode === 'replace'} onClick={() => change('replace')}>جایگزینی</Chip>
             </div>
             <p className="xs">
               {mode === 'merge'
                 ? 'ادغام: داده‌های فعلی می‌مانند و فقط رکوردهای تازه اضافه می‌شوند (رکورد هم‌شناسه حفظ می‌شود).'
                 : 'جایگزینی: جدول‌های موجود در فایل پیش از ورود خالی می‌شوند. مناسب وقتی اپ را از نو نصب کرده‌ای.'}
             </p>
-            <Chip on={skipOld} onClick={() => change(mode, !skipOld)}>رکوردهای قدیمی‌تر از مدت نگه‌داری وارد نشوند</Chip>
-            {!skipOld && old > 0 && <p className="xs">{faNum(old)} رکورد قدیمی در پاک‌سازی بعدی دوباره حذف می‌شود؛ پیش از آن از «گزارش» خروجی بگیر.</p>}
           </Card>
+      )}
+      {prev && (
+        <>
           <Card>
             <span className="lbl">پیش‌نمایش</span>
             {prev.map((p) => (
               <div className="row" key={p.name}>
                 <span className="grow">{label(p.name)}</span>
                 <span className="xs">
-                  {p.unknown ? 'ناشناخته؛ نادیده گرفته می‌شود' : `${faNum(p.willAdd)} از ${faNum(p.inFile)}${p.old ? ` · ${faNum(p.old)} قدیمی` : ''}${p.existing ? ` · ${faNum(p.existing)} موجود` : ''}`}
+                  {p.unknown ? 'ناشناخته؛ نادیده گرفته می‌شود' : `${faNum(p.willAdd)} از ${faNum(p.inFile)}${p.existing ? ` · ${faNum(p.existing)} موجود` : ''}`}
                 </span>
               </div>
             ))}
           </Card>
-          <button className={`btn${total === 0 && mode === 'merge' ? ' dis' : ''}`} onClick={apply} disabled={total === 0 && mode === 'merge'}>
+          <button className="btn" onClick={mode === 'replace' ? () => setConfirmReplace(true) : apply} disabled={busy || (total === 0 && mode === 'merge')}>
             {mode === 'replace' ? 'جایگزین کن و وارد کن' : 'ادغام و وارد کن'}
           </button>
         </>
       )}
+      {confirmReplace && <Dialog title="جایگزینی داده‌ها" text="داده‌های فعلی در جدول‌های موجود در فایل با پشتیبان جایگزین می‌شوند." confirm="جایگزین کن" danger onConfirm={apply} onCancel={() => setConfirmReplace(false)} />}
     </Page>
   );
 }
